@@ -365,7 +365,9 @@
     recipientName: "Sayang",
     senderName:    "Aku",
     occasion:      "Untukmu",
-    imageFiles:    ["image1.jpg", "image2.jpg", "image3.jpg"], /* up to 3 */
+    imageBaseNames: ["image1", "image2", "image3"], /* up to 3 */
+    /* extensions tried in this order for each image above, first match wins */
+    imageExtensions: ["jpg", "JPG", "jpeg", "JPEG", "webp", "WEBP", "heic", "HEIC"],
     musicFile:     "music.mp3"
   };
   /* ========================================================= */
@@ -413,25 +415,36 @@
     }
   })();
 
+  /* try each extension in CONFIG.imageExtensions for a base name, in order;
+     stop at the first one that loads, hide if none of them exist */
+  function tryImageExtensions(baseName, extIndex, onFound, onNotFound) {
+    if (extIndex >= CONFIG.imageExtensions.length) { onNotFound(); return; }
+    var src = baseName + "." + CONFIG.imageExtensions[extIndex];
+    var test = new Image();
+    test.addEventListener("load", function () { onFound(src); });
+    test.addEventListener("error", function () {
+      tryImageExtensions(baseName, extIndex + 1, onFound, onNotFound);
+    });
+    test.src = src;
+  }
+
   /* photos: test-load each; show only the ones that exist (order preserved) */
   (function loadPhotos() {
     var i;
-    for (i = 0; i < CONFIG.imageFiles.length; i++) {
+    for (i = 0; i < CONFIG.imageBaseNames.length; i++) {
       var img = document.createElement("img");
       img.className = "photo";
       img.alt = "Kenangan " + (i + 1);
       img.style.transitionDelay = (0.15 * i) + "s";
-      img.setAttribute("data-src", CONFIG.imageFiles[i]);
       photoRow.appendChild(img);
-      (function (el) {
-        var test = new Image();
-        test.addEventListener("load", function () {
-          el.src = el.getAttribute("data-src");
+      (function (el, baseName) {
+        tryImageExtensions(baseName, 0, function (src) {
+          el.src = src;
           el.setAttribute("data-ok", "1");
+        }, function () {
+          el.remove();
         });
-        test.addEventListener("error", function () { el.remove(); });
-        test.src = el.getAttribute("data-src");
-      })(img);
+      })(img, CONFIG.imageBaseNames[i]);
     }
   })();
 
