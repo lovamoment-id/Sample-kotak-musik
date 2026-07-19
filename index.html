@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Kotak Musik</title>
+
+<!-- =========================================================================
+     LOVAMOMENT — KOTAK MUSIK (MUSIC BOX)
+     Single-file HTML / CSS / vanilla JS. No frameworks, no build tools.
+
+     HOW TO CUSTOMIZE (per order):
+       1. Edit the CONFIG values below (names, occasion).
+       2. Edit the note text inside <div id="letter-source"> ... </div>
+          (each line is a <p> tag — it is typed out on screen; keep the <p>s).
+       3. Drop assets next to this file:
+            image1.jpg, image2.jpg, image3.jpg  -> up to 3 photos (all optional)
+            music.mp3                            -> song played when box opens
+          Any missing file is hidden gracefully (no broken icons / no errors).
+
+     NOTE: Plain string concatenation is used (not template literals) so the
+     file stays safe to hand-edit. Do not swap the ' + ' joins for backticks.
+========================================================================== -->
+
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  :root {
+    --teal-1:  #12655b;
+    --teal-2:  #0b3f39;
+    --teal-3:  #073029;
+    --teal-hi: #1f8074;
+    --copper-1:#f3d3b0;
+    --copper-2:#dca173;
+    --copper-3:#b9744a;
+    --cream:   #f6ecd9;
+    --ink:     #33403d;
+  }
+
+  html, body { height: 100%; }
+
+  body {
+    font-family: Georgia, 'Times New Roman', serif;
+    color: var(--cream);
+    background:
+      radial-gradient(120% 95% at 50% 12%, #1d413f 0%, #143031 48%, #191320 100%);
+    overflow: hidden;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+
+  /* ---------- PAGES (two .page divs, .hidden toggled) ---------- */
+  .page {
+    position: fixed;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    text-align: center;
+  }
+  .hidden { display: none !important; }
+
+  /* ---------- FX LAYER (notes + sparkles that fly out of the box) ---------- */
+  #fx { position: fixed; inset: 0; pointer-events: none; z-index: 30; overflow: hidden; }
+  .fly-note {
+    position: absolute;
+    color: var(--copper-1);
+    text-shadow: 0 0 10px rgba(220, 161, 115, 0.8);
+    will-change: transform, opacity;
+  }
+  .spark {
+    position: absolute;
+    width: 7px; height: 7px;
+    border-radius: 50%;
+    background: var(--copper-1);
+    box-shadow: 0 0 8px var(--copper-1);
+    will-change: transform, opacity;
+  }
+
+  /* ambient notes on the open page */
+  #ambient { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+  .amb-note {
+    position: absolute;
+    bottom: -30px;
+    color: rgba(220, 161, 115, 0.4);
+    animation: floatUp linear infinite;
+  }
+  @keyframes floatUp {
+    0% { transform: translateY(0) rotate(0); opacity: 0; }
+    15% { opacity: 1; }
+    100% { transform: translateY(-110vh) rotate(35deg); opacity: 0; }
+  }
+
+  /* =========================================================
+     PAGE 1 — CLOSED MUSIC BOX (redesigned)
+  ========================================================== */
+  #page-box { z-index: 2; }
+
+  .box-tap {
+    position: relative;
+    z-index: 2;
+    background: transparent; border: none; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center;
+    animation: idleWobble 4.5s ease-in-out infinite;
+  }
+  @keyframes idleWobble { 0%,100% { transform: rotate(-1.2deg); } 50% { transform: rotate(1.2deg); } }
+
+  .music-box { position: relative; width: 214px; height: 178px; }
+
+  /* little feet */
+  .box-foot {
+    position: absolute; bottom: 0; width: 20px; height: 14px;
+    border-radius: 0 0 6px 6px;
+    background: linear-gradient(180deg, var(--copper-2), var(--copper-3));
+    z-index: 1;
+  }
+  .box-foot.left  { left: 22px; }
+  .box-foot.right { right: 22px; }
+
+  /* body */
+  .box-body {
+    position: absolute; bottom: 8px; left: 0;
+    width: 214px; height: 116px;
+    border-radius: 12px 12px 16px 16px;
+    background:
+      linear-gradient(180deg, var(--teal-hi) 0%, var(--teal-1) 30%, var(--teal-2) 100%);
+    border: 3px solid var(--copper-2);
+    box-shadow:
+      inset 0 4px 8px rgba(255,255,255,0.15),
+      inset 0 -12px 20px rgba(0,0,0,0.45),
+      0 20px 40px rgba(0,0,0,0.55);
+    z-index: 2;
+  }
+  /* inlay panel on the body front */
+  .box-body::after {
+    content: "";
+    position: absolute; left: 26px; right: 26px; top: 26px; bottom: 20px;
+    border: 2px solid rgba(243, 211, 176, 0.55);
+    border-radius: 8px;
+  }
+  /* copper trim band */
+  .trim {
+    position: absolute; left: 6px; right: 6px; bottom: 30px; height: 8px;
+    background: linear-gradient(90deg, var(--copper-3), var(--copper-1), var(--copper-3));
+    border-radius: 3px; z-index: 3;
+  }
+
+  /* wind-up key on the right side */
+  .wind-key {
+    position: absolute; right: -18px; top: 78px; z-index: 2;
+    width: 26px; height: 26px; border-radius: 50%;
+    border: 4px solid var(--copper-2);
+    background: transparent;
+    animation: windTurn 6s linear infinite;
+  }
+  .wind-key::before {
+    content: ""; position: absolute; left: -18px; top: 9px;
+    width: 20px; height: 4px; border-radius: 2px;
+    background: var(--copper-2);
+  }
+  @keyframes windTurn { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+
+  /* lid (domed, hinged at the back) */
+  .box-lid {
+    position: absolute; top: 6px; left: 2px;
+    width: 210px; height: 58px;
+    border-radius: 30px 30px 6px 6px;
+    background: linear-gradient(180deg, #2a978a 0%, var(--teal-1) 100%);
+    border: 3px solid var(--copper-2);
+    box-shadow: inset 0 4px 8px rgba(255,255,255,0.2);
+    transform-origin: 50% 100%;
+    transition: transform 0.85s cubic-bezier(0.34, 1.25, 0.4, 1);
+    z-index: 4;
+  }
+  .lid-inlay {
+    position: absolute; top: 18px; left: 50%;
+    transform: translateX(-50%) rotate(-45deg);
+    width: 16px; height: 16px; background: var(--copper-1);
+  }
+  .lid-inlay::before, .lid-inlay::after {
+    content: ""; position: absolute; width: 16px; height: 16px;
+    border-radius: 50%; background: var(--copper-1);
+  }
+  .lid-inlay::before { top: -8px; left: 0; }
+  .lid-inlay::after  { top: 0; left: 8px; }
+
+  .music-box.lifting .box-lid { transform: rotate(-104deg); }
+
+  .tap-hint {
+    margin-top: 40px; font-size: 15px; letter-spacing: 1px;
+    color: var(--copper-1); animation: pulse 2.2s ease-in-out infinite;
+  }
+  @keyframes pulse { 0%,100% { opacity: 0.55; } 50% { opacity: 1; } }
+
+  /* =========================================================
+     PAGE 2 — OPEN BOX / TYPED NOTE / PHOTOS
+  ========================================================== */
+  #page-inside { z-index: 1; overflow-y: auto; }
+
+  .stage {
+    position: relative; z-index: 2;
+    width: 100%; max-width: 460px;
+    display: flex; flex-direction: column; align-items: center;
+  }
+
+  /* spinning ornament */
+  .ornament-wrap { position: relative; width: 116px; height: 116px; margin-bottom: 4px; }
+  .pedestal {
+    position: absolute; bottom: 0; left: 50%; transform: translateX(-50%);
+    width: 66px; height: 12px; border-radius: 50%;
+    background: radial-gradient(circle, var(--copper-1), var(--copper-2) 70%, transparent);
+    opacity: 0.85;
+  }
+  .ornament { position: absolute; bottom: 8px; left: 50%; transform-origin: bottom center; animation: spin 7s linear infinite; }
+  @keyframes spin { from { transform: translateX(-50%) rotateY(0); } to { transform: translateX(-50%) rotateY(360deg); } }
+  .charm {
+    position: relative; width: 32px; height: 32px; transform: rotate(-45deg);
+    background: linear-gradient(135deg, var(--copper-1), var(--copper-3));
+    animation: bob 2.4s ease-in-out infinite;
+    box-shadow: 0 0 18px rgba(220,161,115,0.7);
+  }
+  .charm::before, .charm::after {
+    content: ""; position: absolute; width: 32px; height: 32px; border-radius: 50%;
+    background: linear-gradient(135deg, var(--copper-1), var(--copper-3));
+  }
+  .charm::before { top: -16px; left: 0; }
+  .charm::after  { top: 0; left: 16px; }
+  @keyframes bob { 0%,100% { margin-bottom: 0; } 50% { margin-bottom: 10px; } }
+
+  .orbit { position: absolute; inset: 0; animation: spin2 9s linear infinite; }
+  @keyframes spin2 { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+  .orbit i { position: absolute; top: 6px; left: 50%; width: 5px; height: 5px; border-radius: 50%; background: var(--copper-1); box-shadow: 0 0 8px var(--copper-1); }
+  .orbit i:nth-child(2) { top: auto; bottom: 6px; }
+  .orbit i:nth-child(3) { top: 50%; left: 6px; }
+
+  .occasion-tag { font-size: 12px; letter-spacing: 3px; text-transform: uppercase; color: var(--copper-1); margin-bottom: 4px; }
+  .recipient { font-size: 24px; color: var(--cream); margin-bottom: 14px; }
+
+  /* typed note card */
+  .note {
+    position: relative; width: 100%; max-width: 380px;
+    background: linear-gradient(180deg, #fbf4e4, var(--cream));
+    color: var(--ink); border-radius: 10px; padding: 22px 22px 24px;
+    box-shadow: 0 16px 34px rgba(0,0,0,0.5);
+    opacity: 0; transform: translateY(26px);
+    transition: opacity 0.8s ease, transform 0.8s ease;
+    min-height: 120px;
+  }
+  .note.show { opacity: 1; transform: translateY(0); }
+  #letter-source p {
+    font-family: 'Segoe Script', 'Brush Script MT', 'Snell Roundhand', cursive;
+    font-size: 18px; line-height: 1.7; margin-bottom: 10px; min-height: 1px;
+  }
+  #letter-source p:last-child { margin-bottom: 0; }
+  .signoff {
+    margin-top: 14px; text-align: right; color: var(--copper-3);
+    font-family: 'Segoe Script', 'Brush Script MT', 'Snell Roundhand', cursive; font-size: 20px;
+    opacity: 0; transition: opacity 0.6s ease;
+  }
+  .signoff.show { opacity: 1; }
+
+  /* up to 3 photos — only the ones that exist are shown */
+  .photo-row {
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 10px;
+    margin-top: 20px; padding-bottom: 8px;
+  }
+  .photo {
+    width: 96px; height: 96px; object-fit: cover;
+    border-radius: 6px; border: 4px solid var(--cream);
+    box-shadow: 0 10px 22px rgba(0,0,0,0.5);
+    background: linear-gradient(135deg, var(--teal-1), var(--teal-2));
+    opacity: 0; transform: translateY(18px) rotate(0deg);
+    transition: opacity 0.7s ease, transform 0.7s ease;
+  }
+  .photo.show { opacity: 1; transform: translateY(0); }
+  .photo:nth-child(1).show { transform: translateY(0) rotate(-4deg); }
+  .photo:nth-child(3).show { transform: translateY(0) rotate(4deg); }
+
+  /* ---------- CONTROLS ---------- */
+  .ctrl {
+    position: fixed; z-index: 40;
+    min-width: 44px; min-height: 44px; border-radius: 50%;
+    border: 1px solid var(--copper-2); background: rgba(11,63,57,0.6);
+    color: var(--copper-1); font-size: 18px; cursor: pointer;
+    display: flex; align-items: center; justify-content: center; backdrop-filter: blur(4px);
+  }
+  #audioToggle { top: 16px; right: 16px; }
+  #replayBtn   { bottom: 16px; right: 16px; font-size: 15px; }
+  .ctrl:focus-visible, .box-tap:focus-visible { outline: 2px solid var(--copper-1); outline-offset: 3px; }
+
+  /* ---------- DESKTOP ---------- */
+  @media (min-width: 768px) {
+    .music-box { width: 270px; height: 220px; }
+    .box-body  { width: 270px; height: 145px; }
+    .box-lid   { width: 264px; height: 72px; }
+    .box-foot.left { left: 30px; } .box-foot.right { right: 30px; }
+    .recipient { font-size: 30px; }
+    #letter-source p { font-size: 20px; }
+    .photo { width: 116px; height: 116px; }
+  }
+
+  /* ---------- REDUCED MOTION ---------- */
+  @media (prefers-reduced-motion: reduce) {
+    .box-tap, .ornament, .orbit, .charm, .amb-note, .tap-hint, .wind-key { animation: none !important; }
+    .note, .photo, .box-lid, .signoff { transition-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+
+  <div id="ambient"></div>
+  <div id="fx"></div>
+
+  <!-- ============ PAGE 1 : CLOSED BOX ============ -->
+  <div class="page" id="page-box">
+    <button class="box-tap" id="boxTap" aria-label="Buka kotak musik">
+      <div class="music-box" id="musicBox">
+        <div class="box-foot left"></div>
+        <div class="box-foot right"></div>
+        <div class="box-body"></div>
+        <div class="trim"></div>
+        <div class="wind-key"></div>
+        <div class="box-lid"><div class="lid-inlay"></div></div>
+      </div>
+      <div class="tap-hint">Ketuk untuk membuka &#9834;</div>
+    </button>
+  </div>
+
+  <!-- ============ PAGE 2 : OPEN BOX ============ -->
+  <div class="page hidden" id="page-inside">
+    <div class="stage">
+      <div class="ornament-wrap">
+        <div class="orbit"><i></i><i></i><i></i></div>
+        <div class="ornament"><div class="charm"></div></div>
+        <div class="pedestal"></div>
+      </div>
+
+      <div class="occasion-tag" id="occasionTag">Untukmu</div>
+      <div class="recipient" id="recipientName">Nama</div>
+
+      <div class="note" id="note">
+        <!-- EDIT THE NOTE HERE (each line is typed out; keep the <p> tags) -->
+        <div id="letter-source">
+          <p>Setiap kali lagu ini diputar, aku ingin kamu ingat satu hal &mdash;</p>
+          <p>bahwa di suatu tempat, ada seseorang yang bersyukur karena kamu ada.</p>
+          <p>Simpan melodi kecil ini baik-baik, ya.</p>
+        </div>
+        <div class="signoff" id="signoff">&mdash; dari seseorang</div>
+      </div>
+
+      <div class="photo-row" id="photoRow"></div>
+    </div>
+  </div>
+
+  <button class="ctrl hidden" id="audioToggle" aria-label="Matikan / nyalakan musik">&#9835;</button>
+  <button class="ctrl hidden" id="replayBtn" aria-label="Putar ulang">&#8635;</button>
+
+  <audio id="player" loop preload="auto"></audio>
+
+<script>
+  /* ========================= CONFIG ========================= */
+  var CONFIG = {
+    recipientName: "Sayang",
+    senderName:    "Aku",
+    occasion:      "Untukmu",
+    imageFiles:    ["image1.jpg", "image2.jpg", "image3.jpg"], /* up to 3 */
+    musicFile:     "music.mp3"
+  };
+  /* ========================================================= */
+
+  var opened = false;
+  var pageBox   = document.getElementById("page-box");
+  var pageIn    = document.getElementById("page-inside");
+  var musicBox  = document.getElementById("musicBox");
+  var boxTap    = document.getElementById("boxTap");
+  var note      = document.getElementById("note");
+  var signoff   = document.getElementById("signoff");
+  var photoRow  = document.getElementById("photoRow");
+  var player    = document.getElementById("player");
+  var audioBtn  = document.getElementById("audioToggle");
+  var replayBtn = document.getElementById("replayBtn");
+  var fx        = document.getElementById("fx");
+
+  document.getElementById("occasionTag").textContent = CONFIG.occasion;
+  document.getElementById("recipientName").textContent = CONFIG.recipientName;
+  signoff.textContent = "\u2014 dari " + CONFIG.senderName;
+
+  /* capture the original note lines once, then blank them so the finished
+     letter never flashes before the typewriter runs */
+  var noteParas = document.getElementById("letter-source").getElementsByTagName("p");
+  var noteLines = [];
+  (function () {
+    var k;
+    for (k = 0; k < noteParas.length; k++) { noteLines.push(noteParas[k].textContent); noteParas[k].textContent = ""; }
+  })();
+
+  /* ambient notes on the open page */
+  (function buildAmbient() {
+    var host = document.getElementById("ambient");
+    var glyphs = ["\u266A", "\u266B", "\u2669", "\u273F"];
+    var i;
+    for (i = 0; i < 9; i++) {
+      var n = document.createElement("span");
+      n.className = "amb-note";
+      n.textContent = glyphs[i % glyphs.length];
+      n.style.left = Math.floor(Math.random() * 94) + "%";
+      n.style.fontSize = (16 + Math.floor(Math.random() * 14)) + "px";
+      n.style.animationDuration = (9 + Math.random() * 8).toFixed(1) + "s";
+      n.style.animationDelay = (Math.random() * 8).toFixed(1) + "s";
+      host.appendChild(n);
+    }
+  })();
+
+  /* photos: test-load each; show only the ones that exist (order preserved) */
+  (function loadPhotos() {
+    var i;
+    for (i = 0; i < CONFIG.imageFiles.length; i++) {
+      var img = document.createElement("img");
+      img.className = "photo";
+      img.alt = "Kenangan " + (i + 1);
+      img.style.transitionDelay = (0.15 * i) + "s";
+      img.setAttribute("data-src", CONFIG.imageFiles[i]);
+      photoRow.appendChild(img);
+      (function (el) {
+        var test = new Image();
+        test.addEventListener("load", function () {
+          el.src = el.getAttribute("data-src");
+          el.setAttribute("data-ok", "1");
+        });
+        test.addEventListener("error", function () { el.remove(); });
+        test.src = el.getAttribute("data-src");
+      })(img);
+    }
+  })();
+
+  function revealPhotos() {
+    var imgs = photoRow.querySelectorAll('img[data-ok="1"]');
+    var i; for (i = 0; i < imgs.length; i++) { imgs[i].classList.add("show"); }
+  }
+
+  /* audio */
+  player.src = CONFIG.musicFile;
+  var audioReady = true;
+  player.addEventListener("error", function () { audioReady = false; audioBtn.style.display = "none"; });
+  function updateAudioIcon() { audioBtn.innerHTML = player.paused ? "&#9834;" : "&#9835;"; }
+
+  /* burst of sparkles + musical notes flying out of the box */
+  function burstFromBox() {
+    var rect = musicBox.getBoundingClientRect();
+    var cx = rect.left + rect.width / 2;
+    var cy = rect.top + rect.height * 0.35;
+    var glyphs = ["\u266A", "\u266B", "\u2669", "\u266C"];
+    var i;
+    /* sparkles: radial */
+    for (i = 0; i < 18; i++) {
+      var s = document.createElement("div");
+      s.className = "spark";
+      s.style.left = cx + "px"; s.style.top = cy + "px";
+      fx.appendChild(s);
+      var ang = (Math.PI * 2 * i) / 18;
+      var dist = 80 + Math.random() * 70;
+      (function (el, dx, dy) {
+        requestAnimationFrame(function () {
+          el.style.transition = "transform 0.9s ease-out, opacity 0.9s ease-out";
+          el.style.transform = "translate(" + dx + "px," + dy + "px) scale(0.3)";
+          el.style.opacity = "0";
+        });
+        setTimeout(function () { el.remove(); }, 1000);
+      })(s, Math.cos(ang) * dist, Math.sin(ang) * dist);
+    }
+    /* musical notes: rise and drift upward out of the box */
+    for (i = 0; i < 12; i++) {
+      var nEl = document.createElement("div");
+      nEl.className = "fly-note";
+      nEl.textContent = glyphs[i % glyphs.length];
+      nEl.style.left = (cx - 10 + (Math.random() * 40 - 20)) + "px";
+      nEl.style.top = cy + "px";
+      nEl.style.fontSize = (16 + Math.random() * 16) + "px";
+      fx.appendChild(nEl);
+      (function (el, dx, dy, delay) {
+        setTimeout(function () {
+          el.style.transition = "transform 1.6s ease-out, opacity 1.6s ease-out";
+          el.style.transform = "translate(" + dx + "px," + dy + "px) rotate(" + (Math.random() * 60 - 30) + "deg)";
+          el.style.opacity = "0";
+        }, delay);
+        setTimeout(function () { el.remove(); }, 1700 + delay);
+      })(nEl, (Math.random() * 120 - 60), -(140 + Math.random() * 120), i * 60);
+    }
+  }
+
+  /* typewriter for the note (reads original <p> text, types it back) */
+  function typeNote() {
+    var k; for (k = 0; k < noteParas.length; k++) { noteParas[k].textContent = ""; }
+    var li = 0;
+    function nextLine() {
+      if (li >= noteParas.length) { signoff.classList.add("show"); return; }
+      typeInto(noteParas[li], noteLines[li], function () { li++; setTimeout(nextLine, 400); });
+    }
+    nextLine();
+    function typeInto(el, text, done) {
+      var i = 0;
+      var t = setInterval(function () {
+        el.textContent = text.slice(0, i); i++;
+        if (i > text.length) { clearInterval(t); done(); }
+      }, 34);
+    }
+  }
+
+  /* open sequence */
+  function openBox() {
+    if (opened) return;
+    opened = true;
+    if (audioReady) { var p = player.play(); if (p && p.catch) { p.catch(function () {}); } }
+    musicBox.classList.add("lifting");
+    burstFromBox();
+    setTimeout(function () {
+      pageBox.classList.add("hidden");
+      pageIn.classList.remove("hidden");
+      audioBtn.classList.remove("hidden");
+      replayBtn.classList.remove("hidden");
+      updateAudioIcon();
+      requestAnimationFrame(function () {
+        note.classList.add("show");
+        setTimeout(typeNote, 500);
+        setTimeout(revealPhotos, 700);
+      });
+    }, 900);
+  }
+  boxTap.addEventListener("click", openBox);
+
+  audioBtn.addEventListener("click", function () {
+    if (!audioReady) return;
+    if (player.paused) { var p = player.play(); if (p && p.catch) { p.catch(function () {}); } }
+    else { player.pause(); }
+    updateAudioIcon();
+  });
+  player.addEventListener("play", updateAudioIcon);
+  player.addEventListener("pause", updateAudioIcon);
+
+  replayBtn.addEventListener("click", function () {
+    note.classList.remove("show");
+    signoff.classList.remove("show");
+    musicBox.classList.remove("lifting");
+    pageIn.classList.add("hidden");
+    pageBox.classList.remove("hidden");
+    audioBtn.classList.add("hidden");
+    replayBtn.classList.add("hidden");
+    /* reset typed lines so they can type again next open */
+    var imgs = photoRow.querySelectorAll("img.photo");
+    var i; for (i = 0; i < imgs.length; i++) { imgs[i].classList.remove("show"); }
+    opened = false;
+  });
+</script>
+</body>
+</html>
